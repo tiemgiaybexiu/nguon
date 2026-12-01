@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="vi" class="h-full bg-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Báo Cáo Nguồn Hàng - Tiệm Giày Đồng Giá</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+                    colors: {
+                        primary: '#4F46E5',
+                        success: '#10B981',
+                        warning: '#F59E0B',
+                        danger: '#EF4444'
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        input, select, textarea { font-size: 16px !important; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .loading-overlay {
+            position: fixed; inset: 0; background: rgba(248, 250, 252, 0.94);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 9999;
+        }
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        .tap-highlight-none { -webkit-tap-highlight-color: transparent; }
+    </style>
+</head>
+<body class="h-full flex flex-col overflow-hidden text-slate-800 font-sans tap-highlight-none">
+
+    <!-- LOADING OVERLAY -->
+    <div id="global-loading" class="loading-overlay">
+        <div class="w-11 h-11 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+        <p class="mt-3 text-xs font-bold text-slate-600 animate-pulse">Đang kết nối dữ liệu thời gian thực...</p>
+    </div>
+
+    <!-- HEADER -->
+    <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white px-4 py-3 flex items-center justify-between shrink-0 shadow-md z-20">
+        <div class="flex items-center space-x-3 min-w-0">
+            <div class="w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center border border-white/15 shrink-0">
+                <i data-lucide="file-spreadsheet" class="w-5 h-5 text-emerald-400"></i>
+            </div>
+            <div class="min-w-0">
+                <h1 class="text-sm sm:text-base font-black tracking-wide leading-tight uppercase truncate">Báo Cáo Nguồn Hàng</h1>
+                <div class="mt-0.5">
+                    <span class="inline-flex items-center space-x-1 text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-400/30 px-2 py-0.5 rounded-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>Trực tiếp</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Nút mở khu vực Admin -->
+        <button id="btn-admin-header" onclick="handleAdminButtonClick()" class="px-3 py-2 bg-white/10 hover:bg-white/20 active:scale-95 rounded-xl transition flex items-center space-x-1.5 text-xs font-bold border border-white/15 shrink-0">
+            <i id="icon-admin-lock" data-lucide="lock" class="w-3.5 h-3.5 text-amber-300"></i>
+            <span id="label-admin-btn">Admin</span>
+        </button>
+    </header>
+
+    <!-- BANNER TRẠNG THÁI ADMIN (CHỈ HIỆN KHI ĐÃ ĐĂNG NHẬP ADMIN) -->
+    <div id="admin-active-bar" class="hidden bg-amber-400 text-slate-950 px-4 py-2 flex items-center justify-between text-xs font-black shrink-0 shadow-sm z-10">
+        <div class="flex items-center space-x-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>Chế độ Admin đang mở</span>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="openAdminDrawer()" class="px-2.5 py-1 bg-slate-900 text-white rounded-lg text-[11px] font-bold active:scale-95 transition">Điều chỉnh số liệu</button>
+            <button onclick="logoutAdmin()" class="px-2 py-1 bg-white/70 hover:bg-white text-slate-900 rounded-lg text-[11px] font-bold active:scale-95 transition">Khóa</button>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div id="toast-container" class="fixed top-20 right-4 left-4 z-50 flex flex-col space-y-2 pointer-events-none items-end"></div>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 overflow-y-auto bg-slate-100 relative pb-12 no-scrollbar">
+        <section class="p-3.5 space-y-3.5 max-w-2xl mx-auto">
+
+            <!-- THẺ CÔNG NỢ & BỘ ĐẾM THỜI GIAN THỰC -->
+            <div class="bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 text-white rounded-2xl p-4 shadow-lg border border-indigo-500/20 space-y-3.5">
+                <div class="flex items-start justify-between border-b border-white/10 pb-3.5">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-200 flex items-center space-x-1.5">
+                            <i data-lucide="wallet" class="w-3.5 h-3.5 text-amber-300"></i>
+                            <span>Tổng tiền thiếu</span>
+                        </div>
+                        <div id="kpi-total-debt" class="text-3xl font-black text-amber-300 mt-1 tracking-tight tabular-nums">0đ</div>
+                        <div id="kpi-debt-formula" class="text-[11px] text-indigo-200 font-medium mt-1">
+                            0 đôi × 120.000đ
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 bg-white/10 rounded-lg text-[11px] font-bold text-indigo-100 border border-white/15 shrink-0">
+                        <span id="kpi-unit-cost-badge">120k</span>/đôi
+                    </span>
+                </div>
+
+                <!-- 2 CHỈ SỐ CHÍNH: CÒN TẠI TIỆM & ĐÃ BÁN -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-xl p-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-200">Còn tại tiệm</span>
+                            <i data-lucide="package" class="w-4 h-4 text-emerald-300"></i>
+                        </div>
+                        <div class="mt-1.5 flex items-baseline space-x-1">
+                            <span id="kpi-stock-remaining" class="text-2xl font-black text-white tabular-nums">1.714</span>
+                            <span class="text-xs font-bold text-slate-300">đôi</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-pink-500/20 backdrop-blur-sm border border-pink-400/30 rounded-xl p-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-pink-200">Đã bán</span>
+                            <i data-lucide="trending-up" class="w-4 h-4 text-pink-300"></i>
+                        </div>
+                        <div class="mt-1.5 flex items-baseline space-x-1">
+                            <span id="kpi-sold-total" class="text-2xl font-black text-pink-300 tabular-nums">0</span>
+                            <span class="text-xs font-bold text-pink-200">đôi</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GIÀY LỖI TRẢ -->
+            <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-amber-200/80 space-y-2">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2.5">
+                        <div class="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </div>
+                        <span class="text-xs font-black uppercase tracking-wide text-slate-700">Giày lỗi trả</span>
+                    </div>
+                    <span id="kpi-defect-main" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 text-xs font-black">
+                        Đang cập nhật
+                    </span>
+                </div>
+                <p id="kpi-defect-sub" class="hidden text-xs font-medium text-slate-600 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70"></p>
+
+                <div id="public-note-box" class="hidden bg-indigo-50/70 border border-indigo-100 rounded-xl p-2.5 flex items-start space-x-2 text-xs text-indigo-900">
+                    <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+                    <span id="public-note-text" class="font-medium leading-relaxed"></span>
+                </div>
+            </div>
+
+            <!-- BẢNG KÊ ĐƠN GIÀY NỮ KIỂU EXCEL -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+                <div class="bg-slate-100 px-3.5 py-2.5 border-b border-slate-300 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-emerald-600 inline-block"></span>
+                        <h3 class="text-xs font-black text-slate-800 uppercase">Đơn giày nữ</h3>
+                    </div>
+                    <span id="history-order-badge" class="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">0 đơn</span>
+                </div>
+
+                <div id="history-excel-container" class="overflow-x-auto">
+                    <table class="w-full border-collapse text-left">
+                        <thead>
+                            <tr class="bg-slate-200/80 text-slate-700 text-[10px] font-black uppercase tracking-wider border-b border-slate-300">
+                                <th class="py-2.5 px-2 text-center border-r border-slate-300 w-9">#</th>
+                                <th class="py-2.5 px-2 border-r border-slate-300 whitespace-nowrap">Ngày</th>
+                                <th class="py-2.5 px-2 text-center border-r border-slate-300 w-14">Ảnh</th>
+                                <th class="py-2.5 px-2.5 border-r border-slate-300">Chi tiết</th>
+                                <th class="py-2.5 px-2 text-center border-r border-slate-300 w-11">SL</th>
+                                <th class="py-2.5 px-2.5 text-right whitespace-nowrap">Tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="divide-y divide-slate-200 text-xs">
+                            <!-- Dòng dữ liệu render bằng JS -->
+                        </tbody>
+                        <tfoot id="history-table-foot" class="hidden bg-indigo-50/90 border-t-2 border-slate-300 text-xs font-black text-slate-900">
+                            <tr>
+                                <td colspan="4" class="py-2.5 px-3 text-right uppercase text-[11px] text-indigo-900 border-r border-slate-300">
+                                    Tổng cộng:
+                                </td>
+                                <td id="table-foot-qty" class="py-2.5 px-2 text-center text-pink-700 border-r border-slate-300 whitespace-nowrap tabular-nums">0</td>
+                                <td id="table-foot-money" class="py-2.5 px-2.5 text-right text-indigo-700 whitespace-nowrap tabular-nums">0đ</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div id="history-empty-state" class="hidden p-8 text-center space-y-2">
+                    <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                        <i data-lucide="inbox" class="w-5 h-5"></i>
+                    </div>
+                    <p class="text-xs font-bold text-slate-500">Chưa có đơn giày nữ nào.</p>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- LIGHTBOX PHÓNG TO HÌNH ẢNH -->
+    <div id="lightbox-modal" class="fixed inset-0 bg-black/95 z-50 hidden items-center justify-center p-4 flex-col" onclick="closeImageZoom()">
+        <img id="lightbox-image" src="" alt="Ảnh giày đã bán" class="max-w-full max-h-[85vh] rounded-xl shadow-2xl object-contain">
+        <p class="text-white/70 text-xs font-medium mt-3">Chạm bất kỳ để đóng</p>
+        <button type="button" class="absolute top-4 right-4 bg-white/20 text-white p-2.5 rounded-full hover:bg-white/30 transition">
+            <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+    </div>
+
+    <!-- MODAL NHẬP MÃ PIN ADMIN -->
+    <div id="pin-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2 text-indigo-700">
+                    <i data-lucide="shield" class="w-5 h-5"></i>
+                    <h3 class="text-sm font-black uppercase">Đăng Nhập Admin</h3>
+                </div>
+                <button type="button" onclick="closePinModal()" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 font-medium">Nhập mã PIN chủ cửa hàng để điều chỉnh số lượng kho, giày lỗi trả và công nợ.</p>
+            <form onsubmit="verifyAdminPin(event)" class="space-y-3">
+                <input type="password" inputmode="numeric" id="input-admin-pin" placeholder="Nhập mã PIN..." required autocomplete="off"
+                    class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-center text-lg font-black tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <p id="pin-error-msg" class="hidden text-xs font-bold text-red-600 text-center">Mã PIN không đúng!</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="closePinModal()" class="py-2.5 bg-slate-100 text-slate-700 font-bold rounded-xl text-xs">Hủy</button>
+                    <button type="submit" class="py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-md">Xác nhận</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL BẢNG ĐIỀU KHIỂN ADMIN (TỰ ĐIỀU CHỈNH) -->
+    <div id="admin-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-md w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Header Modal Admin -->
+            <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 flex items-center justify-center">
+                        <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-black uppercase">Cài Đặt Báo Cáo Nguồn</h3>
+                        <p class="text-[10px] text-slate-300">Lưu xong bên nguồn thấy ngay lập tức</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeAdminDrawer()" class="p-1.5 bg-white/10 hover:bg-white/20 rounded-lg text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Form Cài Đặt Admin -->
+            <form id="form-admin-config" onsubmit="saveAdminConfig(event)" class="p-4 space-y-4 overflow-y-auto no-scrollbar">
+
+                <!-- Nhóm 1: Tồn kho giày nữ -->
+                <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-3">
+                    <div class="text-[11px] font-black text-indigo-700 uppercase flex items-center space-x-1.5">
+                        <i data-lucide="package" class="w-4 h-4"></i>
+                        <span>1. Tồn Kho Tại Tiệm</span>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Số đôi còn tại tiệm hiện tại</label>
+                        <input type="number" id="adm-kho-hientai" min="0" required class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="adm-quick-add-stock" placeholder="Cộng nhanh hàng mới về (đôi)..." class="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold focus:outline-none">
+                        <button type="button" onclick="quickAddStock()" class="px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold shrink-0 active:scale-95 transition">+ Cộng kho</button>
+                    </div>
+                </div>
+
+                <!-- Nhóm 2: Đơn giá vốn & Thanh toán công nợ -->
+                <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-3">
+                    <div class="text-[11px] font-black text-indigo-700 uppercase flex items-center space-x-1.5">
+                        <i data-lucide="banknote" class="w-4 h-4"></i>
+                        <span>2. Tiền Vốn & Đã Trả</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Giá vốn / đôi (VNĐ)</label>
+                            <input type="number" id="adm-don-gia" min="0" step="1000" required class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-indigo-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Đã trả nguồn (VNĐ)</label>
+                            <input type="number" id="adm-da-tra" min="0" step="1000" required class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-emerald-700 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <input type="number" id="adm-quick-pay" placeholder="Cộng thêm tiền đã trả (vd: 1200 = 1tr2)..." class="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold focus:outline-none">
+                        <button type="button" onclick="quickAddPayment()" class="px-3 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shrink-0 active:scale-95 transition">+ Đã trả</button>
+                    </div>
+                </div>
+
+                <!-- Nhóm 3: Giày lỗi trả -->
+                <div class="bg-amber-50/70 rounded-2xl p-3.5 border border-amber-200 space-y-3">
+                    <div class="text-[11px] font-black text-amber-800 uppercase flex items-center space-x-1.5">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        <span>3. Giày Lỗi Trả</span>
+                    </div>
+                    <div class="grid grid-cols-12 gap-2.5">
+                        <div class="col-span-4">
+                            <label class="block text-[10px] font-bold text-amber-700 uppercase mb-1">Số đôi lỗi</label>
+                            <input type="number" id="adm-loi-qty" min="0" required class="w-full px-3 py-2.5 bg-white border border-amber-200 rounded-xl text-sm font-black text-amber-800 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                        </div>
+                        <div class="col-span-8">
+                            <label class="block text-[10px] font-bold text-amber-700 uppercase mb-1">Trạng thái</label>
+                            <input type="text" id="adm-loi-text" placeholder="VD: Đang cập nhật" class="w-full px-3 py-2.5 bg-white border border-amber-200 rounded-xl text-sm font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nhóm 4: Ghi chú & Đổi mã PIN -->
+                <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-3">
+                    <div class="text-[11px] font-black text-slate-700 uppercase flex items-center space-x-1.5">
+                        <i data-lucide="settings" class="w-4 h-4"></i>
+                        <span>4. Ghi Chú & Mã PIN</span>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Mã PIN Admin</label>
+                        <input type="text" id="adm-pin" required minlength="3" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-black text-slate-800 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Ghi chú cho bên nguồn (Tùy chọn)</label>
+                        <textarea id="adm-public-note" rows="2" placeholder="Nhập ghi chú nếu cần..." class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none"></textarea>
+                    </div>
+                </div>
+
+                <!-- Nút Lưu -->
+                <div class="grid grid-cols-2 gap-2.5 pt-2 pb-safe">
+                    <button type="button" onclick="closeAdminDrawer()" class="py-3 bg-slate-100 text-slate-700 font-bold rounded-xl text-sm">Đóng</button>
+                    <button type="submit" id="btn-save-admin" class="py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-black rounded-xl text-sm shadow-lg flex items-center justify-center space-x-1.5">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>Lưu Cập Nhật</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FIREBASE MODULE (DÙNG CHUNG PROJECT + REALTIME ONSNAPSHOT) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getFirestore, collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAWRBa3-QI8QG6kfP2J_qzgbpDz2_GJPp8",
+            authDomain: "doanhthu-73ade.firebaseapp.com",
+            projectId: "doanhthu-73ade",
+            storageBucket: "doanhthu-73ade.firebasestorage.app",
+            messagingSenderId: "449682329782",
+            appId: "1:449682329782:web:94974d346a4b49f8651617"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        window.fb = { db, collection, doc, setDoc, onSnapshot };
+        if (window.initRealtimeListeners) window.initRealtimeListeners();
+    </script>
+
+    <!-- CORE APPLICATION LOGIC -->
+    <script>
+        const COLLECTIONS = {
+            sales: 'don_ban_dong_gia',       // Đọc thời gian thực từ app bán hàng
+            configCol: 'cau_hinh_nguon',     // Collection riêng lưu cấu hình báo cáo nguồn
+            configDoc: 'thong_tin_chung'     // Document lưu các thông số Admin điều chỉnh
+        };
+
+        // Mốc chốt tồn kho hiện tại 1.714 đôi (đã trừ các đơn bán từ trước)
+        const DEFAULT_STOCK_FROM_ISO = '2026-12-01T06:15:00.000Z';
+
+        let reportConfig = {
+            tongKhoHienTai: 1714,            // Còn tại tiệm hiện tại (đã trừ bán cũ)
+            stockFromIso: DEFAULT_STOCK_FROM_ISO,
+            donGiaVon: 120000,               // 120k / đôi
+            daThanhToan: 0,                  // Tiền đã thanh toán cho nguồn
+            giayLoiQty: 0,                   // Số đôi giày lỗi trả
+            giayLoiText: 'Đang cập nhật',    // Trạng thái hiển thị
+            ghiChuNguon: '',                 // Ghi chú hiển thị (tùy chọn)
+            adminPin: '0378'                 // Mã PIN Admin mặc định
+        };
+
+        let allRawOrders = [];       // Toàn bộ đơn từ Firebase
+        let validFemaleOrders = [];  // Toàn bộ đơn có giày nữ
+        let isAdminLoggedIn = false;
+        let listenersInitialized = false;
+        let loadedFlags = { config: false, sales: false };
+
+        window.onload = function () {
+            lucide.createIcons();
+            if (window.fb) {
+                initRealtimeListeners();
+            }
+            // Tự động tắt màn hình chờ sau 6 giây nếu mạng chậm
+            setTimeout(() => {
+                const loader = document.getElementById('global-loading');
+                if (loader && loader.style.display !== 'none') {
+                    loader.style.display = 'none';
+                }
+            }, 6000);
+        };
+
+        function checkInitialLoadDone() {
+            if (loadedFlags.config && loadedFlags.sales) {
+                const loader = document.getElementById('global-loading');
+                if (loader) loader.style.display = 'none';
+            }
+        }
+
+        // Kết nối lắng nghe thời gian thực (Realtime Firestore onSnapshot)
+        function initRealtimeListeners() {
+            if (!window.fb || listenersInitialized) return;
+            listenersInitialized = true;
+
+            const { db, collection, doc, onSnapshot } = window.fb;
+
+            // 1. Lắng nghe cấu hình kho, đơn giá vốn, giày lỗi và số tiền đã trả từ Admin
+            const configRef = doc(db, COLLECTIONS.configCol, COLLECTIONS.configDoc);
+            onSnapshot(
+                configRef,
+                (docSnap) => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        reportConfig = {
+                            ...reportConfig,
+                            tongKhoHienTai: data.tongKhoHienTai !== undefined ? Number(data.tongKhoHienTai) : 1714,
+                            stockFromIso: data.stockFromIso || DEFAULT_STOCK_FROM_ISO,
+                            donGiaVon: data.donGiaVon !== undefined ? Number(data.donGiaVon) : 120000,
+                            daThanhToan: Number(data.daThanhToan) || 0,
+                            giayLoiQty: Number(data.giayLoiQty) || 0,
+                            giayLoiText: data.giayLoiText || 'Đang cập nhật',
+                            ghiChuNguon: data.ghiChuNguon || '',
+                            adminPin: data.adminPin || '0378'
+                        };
+                    }
+                    loadedFlags.config = true;
+                    recalculateAndRender();
+                    checkInitialLoadDone();
+                },
+                (err) => {
+                    console.error('Lỗi đọc cấu hình nguồn:', err);
+                    loadedFlags.config = true;
+                    recalculateAndRender();
+                    checkInitialLoadDone();
+                }
+            );
+
+            // 2. Lắng nghe thời gian thực toàn bộ đơn bán hàng từ app bán hàng
+            const salesRef = collection(db, COLLECTIONS.sales);
+            onSnapshot(
+                salesRef,
+                (querySnap) => {
+                    const list = [];
+                    querySnap.forEach((docSnap) => {
+                        const d = docSnap.data();
+                        list.push({
+                            id: docSnap.id,
+                            soDoiNu: Number(d.soDoiNu) || 0,
+                            soDoiNam: Number(d.soDoiNam) || 0,
+                            items: Array.isArray(d.items) ? d.items : [],
+                            tomTat: d.tomTat || '',
+                            ghiChu: d.ghiChu || '',
+                            urlAnhGiay: d.urlAnhGiay || '',
+                            thoiGian: d.thoiGian || new Date().toISOString()
+                        });
+                    });
+
+                    list.sort((a, b) => new Date(b.thoiGian) - new Date(a.thoiGian));
+                    allRawOrders = list;
+
+                    loadedFlags.sales = true;
+                    recalculateAndRender();
+                    checkInitialLoadDone();
+                },
+                (err) => {
+                    console.error('Lỗi đồng bộ đơn bán hàng:', err);
+                    loadedFlags.sales = true;
+                    checkInitialLoadDone();
+                    showToast('Lỗi kết nối dữ liệu bán hàng: ' + err.message, 'danger');
+                }
+            );
+        }
+
+        // Tính toán toàn bộ số liệu và cập nhật giao diện
+        function recalculateAndRender() {
+            // Lấy toàn bộ đơn có giày nữ (soDoiNu > 0)
+            validFemaleOrders = allRawOrders.filter((o) => o.soDoiNu > 0);
+
+            // Tổng số giày nữ đã bán
+            const soldFemaleTotal = validFemaleOrders.reduce((sum, o) => sum + o.soDoiNu, 0);
+
+            // Tồn kho còn tại tiệm: khởi điểm 1.714 (đã trừ bán cũ), chỉ trừ thêm đơn phát sinh mới sau mốc chốt kho
+            const stockBase = Number(reportConfig.tongKhoHienTai) || 0;
+            const stockFromTime = new Date(reportConfig.stockFromIso || DEFAULT_STOCK_FROM_ISO).getTime();
+            const soldSinceStockCheck = validFemaleOrders
+                .filter((o) => new Date(o.thoiGian).getTime() > stockFromTime)
+                .reduce((sum, o) => sum + o.soDoiNu, 0);
+            const defectQty = Number(reportConfig.giayLoiQty) || 0;
+            const stockRemaining = Math.max(0, stockBase - soldSinceStockCheck - defectQty);
+
+            // Công nợ vốn (số giày nữ đã bán × 120k - đã trả)
+            const unitCost = Number(reportConfig.donGiaVon) || 120000;
+            const grossDebt = soldFemaleTotal * unitCost;
+            const paidAmount = Number(reportConfig.daThanhToan) || 0;
+            const remainingDebt = Math.max(0, grossDebt - paidAmount);
+
+            // Cập nhật thẻ KPI
+            const debtEl = document.getElementById('kpi-total-debt');
+            const formulaEl = document.getElementById('kpi-debt-formula');
+            const unitBadgeEl = document.getElementById('kpi-unit-cost-badge');
+            const stockEl = document.getElementById('kpi-stock-remaining');
+            const soldEl = document.getElementById('kpi-sold-total');
+
+            if (debtEl) debtEl.innerText = formatMoney(remainingDebt);
+            if (formulaEl) {
+                formulaEl.innerText = paidAmount > 0
+                    ? `${formatNumber(soldFemaleTotal)} đôi × ${formatMoney(unitCost)} (Đã trả: ${formatMoney(paidAmount)})`
+                    : `${formatNumber(soldFemaleTotal)} đôi × ${formatMoney(unitCost)}`;
+            }
+            if (unitBadgeEl) unitBadgeEl.innerText = `${Math.round(unitCost / 1000)}k`;
+            if (stockEl) stockEl.innerText = formatNumber(stockRemaining);
+            if (soldEl) soldEl.innerText = formatNumber(soldFemaleTotal);
+
+            // Giày lỗi trả
+            const defectMainEl = document.getElementById('kpi-defect-main');
+            const defectSubEl = document.getElementById('kpi-defect-sub');
+            if (defectMainEl && defectSubEl) {
+                if (defectQty > 0) {
+                    defectMainEl.innerText = `${formatNumber(defectQty)} đôi`;
+                    if (reportConfig.giayLoiText && reportConfig.giayLoiText !== 'Đang cập nhật') {
+                        defectSubEl.classList.remove('hidden');
+                        defectSubEl.innerText = reportConfig.giayLoiText;
+                    } else {
+                        defectSubEl.classList.add('hidden');
+                    }
+                } else {
+                    defectMainEl.innerText = reportConfig.giayLoiText || 'Đang cập nhật';
+                    defectSubEl.classList.add('hidden');
+                }
+            }
+
+            // Ghi chú công khai từ Admin
+            const noteBox = document.getElementById('public-note-box');
+            const noteText = document.getElementById('public-note-text');
+            if (noteBox && noteText) {
+                if (reportConfig.ghiChuNguon && reportConfig.ghiChuNguon.trim() !== '') {
+                    noteBox.classList.remove('hidden');
+                    noteText.innerText = reportConfig.ghiChuNguon;
+                } else {
+                    noteBox.classList.add('hidden');
+                }
+            }
+
+            renderHistory();
+            lucide.createIcons();
+        }
+
+        // Trích xuất danh sách chi tiết CHỈ GIÀY NỮ (không hiện giày nam hay giá bán lẻ)
+        function extractFemaleItemsSummary(order) {
+            if (Array.isArray(order.items) && order.items.length > 0) {
+                const femaleItems = order.items.filter((it) => it.gender === 'nu');
+                if (femaleItems.length > 0) {
+                    return femaleItems.map((it) => {
+                        const cleanLabel = String(it.label || 'Giày Nữ').replace(/\(.*?\)/g, '').trim();
+                        return `${it.qty}x ${cleanLabel || 'Giày Nữ'}`;
+                    }).join(' + ');
+                }
+            }
+            return `${order.soDoiNu}x Giày Nữ / Kid`;
+        }
+
+        // Render danh sách đơn bán giày nữ dạng bảng Excel
+        function renderHistory() {
+            const badgeEl = document.getElementById('history-order-badge');
+            if (badgeEl) badgeEl.innerText = `${formatNumber(validFemaleOrders.length)} đơn`;
+
+            const totalShoes = validFemaleOrders.reduce((s, o) => s + o.soDoiNu, 0);
+            const totalCost = totalShoes * reportConfig.donGiaVon;
+
+            const excelContainer = document.getElementById('history-excel-container');
+            const tbodyEl = document.getElementById('history-table-body');
+            const tfootEl = document.getElementById('history-table-foot');
+            const emptyStateEl = document.getElementById('history-empty-state');
+
+            if (!tbodyEl || !excelContainer || !tfootEl || !emptyStateEl) return;
+            tbodyEl.innerHTML = '';
+
+            if (validFemaleOrders.length === 0) {
+                excelContainer.classList.add('hidden');
+                tfootEl.classList.add('hidden');
+                emptyStateEl.classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+
+            excelContainer.classList.remove('hidden');
+            tfootEl.classList.remove('hidden');
+            emptyStateEl.classList.add('hidden');
+
+            validFemaleOrders.forEach((order, index) => {
+                const itemDesc = extractFemaleItemsSummary(order);
+                const costForOrder = order.soDoiNu * reportConfig.donGiaVon;
+
+                const imgCell = order.urlAnhGiay
+                    ? `<div onclick="openImageZoom('${order.urlAnhGiay}')" class="relative w-11 h-11 mx-auto rounded-md overflow-hidden border border-slate-300 cursor-pointer bg-slate-100 group">
+                           <img src="${order.urlAnhGiay}" alt="Ảnh giày" loading="lazy"
+                                onerror="this.src='https://placehold.co/100x100/f1f5f9/94a3b8?text=Loi'"
+                                class="w-full h-full object-cover group-hover:scale-110 transition">
+                       </div>`
+                    : `<div class="w-11 h-11 mx-auto rounded-md border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-slate-400">
+                           <i data-lucide="image-off" class="w-4 h-4"></i>
+                       </div>`;
+
+                const tr = document.createElement('tr');
+                tr.className = 'even:bg-slate-50/80 hover:bg-indigo-50/40 transition-colors';
+                tr.innerHTML = `
+                    <td class="py-2 px-2 text-center font-bold text-slate-500 border-r border-slate-200 tabular-nums">${index + 1}</td>
+                    <td class="py-2 px-2 border-r border-slate-200 whitespace-nowrap">
+                        <div class="font-bold text-slate-800 tabular-nums">${formatShortDateVN(order.thoiGian)}</div>
+                        <div class="text-[10px] font-semibold text-slate-400 tabular-nums">${formatTimeOnlyVN(order.thoiGian)}</div>
+                    </td>
+                    <td class="py-1.5 px-1.5 text-center border-r border-slate-200">${imgCell}</td>
+                    <td class="py-2 px-2.5 border-r border-slate-200 font-semibold text-slate-800 leading-snug min-w-[125px]">
+                        ${escapeHtml(itemDesc)}
+                    </td>
+                    <td class="py-2 px-2 text-center border-r border-slate-200 font-black text-pink-600 tabular-nums">
+                        ${order.soDoiNu}
+                    </td>
+                    <td class="py-2 px-2.5 text-right font-black text-indigo-700 whitespace-nowrap tabular-nums">
+                        ${formatMoney(costForOrder)}
+                    </td>
+                `;
+                tbodyEl.appendChild(tr);
+            });
+
+            const footQtyEl = document.getElementById('table-foot-qty');
+            const footMoneyEl = document.getElementById('table-foot-money');
+            if (footQtyEl) footQtyEl.innerText = formatNumber(totalShoes);
+            if (footMoneyEl) footMoneyEl.innerText = formatMoney(totalCost);
+
+            lucide.createIcons();
+        }
+
+        // ==================== KHU VỰC ADMIN (ĐĂNG NHẬP & CHỈNH SỬA) ====================
+        function handleAdminButtonClick() {
+            if (isAdminLoggedIn) {
+                openAdminDrawer();
+            } else {
+                openPinModal();
+            }
+        }
+
+        function openPinModal() {
+            document.getElementById('input-admin-pin').value = '';
+            document.getElementById('pin-error-msg').classList.add('hidden');
+            const modal = document.getElementById('pin-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => document.getElementById('input-admin-pin').focus(), 100);
+        }
+
+        function closePinModal() {
+            const modal = document.getElementById('pin-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function verifyAdminPin(e) {
+            e.preventDefault();
+            const entered = document.getElementById('input-admin-pin').value.trim();
+            if (entered === String(reportConfig.adminPin)) {
+                isAdminLoggedIn = true;
+                closePinModal();
+                updateAdminUIState();
+                openAdminDrawer();
+                showToast('Đã mở quyền Admin', 'success');
+            } else {
+                document.getElementById('pin-error-msg').classList.remove('hidden');
+                document.getElementById('input-admin-pin').select();
+            }
+        }
+
+        function logoutAdmin() {
+            isAdminLoggedIn = false;
+            closeAdminDrawer();
+            updateAdminUIState();
+            showToast('Đã khóa chế độ Admin', 'success');
+        }
+
+        function updateAdminUIState() {
+            const bar = document.getElementById('admin-active-bar');
+            const labelBtn = document.getElementById('label-admin-btn');
+            const lockIcon = document.getElementById('icon-admin-lock');
+
+            if (isAdminLoggedIn) {
+                bar.classList.remove('hidden');
+                labelBtn.innerText = 'Cài đặt';
+                lockIcon.setAttribute('data-lucide', 'unlock');
+            } else {
+                bar.classList.add('hidden');
+                labelBtn.innerText = 'Admin';
+                lockIcon.setAttribute('data-lucide', 'lock');
+            }
+            lucide.createIcons();
+        }
+
+        function openAdminDrawer() {
+            if (!isAdminLoggedIn) return;
+            const stockBase = Number(reportConfig.tongKhoHienTai) || 0;
+            const stockFromTime = new Date(reportConfig.stockFromIso || DEFAULT_STOCK_FROM_ISO).getTime();
+            const soldSinceStockCheck = validFemaleOrders
+                .filter((o) => new Date(o.thoiGian).getTime() > stockFromTime)
+                .reduce((sum, o) => sum + o.soDoiNu, 0);
+            const currentRemain = Math.max(0, stockBase - soldSinceStockCheck - (Number(reportConfig.giayLoiQty) || 0));
+
+            document.getElementById('adm-kho-hientai').value = currentRemain;
+            document.getElementById('adm-don-gia').value = reportConfig.donGiaVon;
+            document.getElementById('adm-da-tra').value = reportConfig.daThanhToan;
+            document.getElementById('adm-loi-qty').value = reportConfig.giayLoiQty;
+            document.getElementById('adm-loi-text').value = reportConfig.giayLoiText;
+            document.getElementById('adm-pin').value = reportConfig.adminPin;
+            document.getElementById('adm-public-note').value = reportConfig.ghiChuNguon;
+            document.getElementById('adm-quick-add-stock').value = '';
+            document.getElementById('adm-quick-pay').value = '';
+
+            const modal = document.getElementById('admin-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        }
+
+        function closeAdminDrawer() {
+            const modal = document.getElementById('admin-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function quickAddStock() {
+            const inp = document.getElementById('adm-quick-add-stock');
+            const val = parseInt(inp.value) || 0;
+            if (val <= 0) {
+                showToast('Nhập số đôi hàng mới về lớn hơn 0', 'warning');
+                return;
+            }
+            const cur = parseInt(document.getElementById('adm-kho-hientai').value) || 0;
+            document.getElementById('adm-kho-hientai').value = cur + val;
+            inp.value = '';
+            showToast(`Đã cộng thêm ${val} đôi vào tồn kho`, 'success');
+        }
+
+        function quickAddPayment() {
+            const inp = document.getElementById('adm-quick-pay');
+            let val = parseInt(inp.value) || 0;
+            if (val <= 0) {
+                showToast('Nhập số tiền vừa thanh toán', 'warning');
+                return;
+            }
+            if (val < 100000) val *= 1000;
+            const cur = parseInt(document.getElementById('adm-da-tra').value) || 0;
+            document.getElementById('adm-da-tra').value = cur + val;
+            inp.value = '';
+            showToast(`Đã cộng thêm ${formatMoney(val)} vào tiền đã trả`, 'success');
+        }
+
+        async function saveAdminConfig(e) {
+            e.preventDefault();
+            if (!window.fb) {
+                showToast('Chưa kết nối máy chủ Firebase', 'danger');
+                return;
+            }
+
+            const btn = document.getElementById('btn-save-admin');
+            const ogHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i data-lucide="loader" class="w-4 h-4 animate-spin"></i><span>Đang lưu...</span>`;
+            lucide.createIcons();
+
+            const enteredRemain = Math.max(0, parseInt(document.getElementById('adm-kho-hientai').value) || 0);
+            const defectQty = Math.max(0, parseInt(document.getElementById('adm-loi-qty').value) || 0);
+
+            const newConfig = {
+                tongKhoHienTai: enteredRemain + defectQty,
+                stockFromIso: new Date().toISOString(),
+                donGiaVon: Math.max(0, parseInt(document.getElementById('adm-don-gia').value) || 120000),
+                daThanhToan: Math.max(0, parseInt(document.getElementById('adm-da-tra').value) || 0),
+                giayLoiQty: defectQty,
+                giayLoiText: document.getElementById('adm-loi-text').value.trim() || 'Đang cập nhật',
+                adminPin: document.getElementById('adm-pin').value.trim() || '0378',
+                ghiChuNguon: document.getElementById('adm-public-note').value.trim(),
+                updatedAt: new Date().toISOString()
+            };
+
+            try {
+                const configRef = window.fb.doc(window.fb.db, COLLECTIONS.configCol, COLLECTIONS.configDoc);
+                await window.fb.setDoc(configRef, newConfig, { merge: true });
+                showToast('Đã lưu & đồng bộ!', 'success');
+                closeAdminDrawer();
+            } catch (err) {
+                console.error(err);
+                showToast('Lỗi khi lưu: ' + err.message, 'danger');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = ogHtml;
+                lucide.createIcons();
+            }
+        }
+
+        // ==================== TIỆN ÍCH HIỂN THỊ & ĐỊNH DẠNG ====================
+        function formatTimeOnlyVN(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function formatShortDateVN(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatMoney(amount) {
+            return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
+        }
+
+        function formatNumber(num) {
+            return new Intl.NumberFormat('vi-VN').format(num || 0);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function openImageZoom(src) {
+            document.getElementById('lightbox-image').src = src;
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeImageZoom() {
+            document.getElementById('lightbox-image').src = '';
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function showToast(msg, type = 'success') {
+            const c = document.getElementById('toast-container');
+            const t = document.createElement('div');
+            const bg = type === 'danger' ? 'bg-red-600' : (type === 'warning' ? 'bg-amber-500' : 'bg-emerald-600');
+            const icon = type === 'danger' ? 'alert-circle' : (type === 'warning' ? 'info' : 'check-circle-2');
+            t.className = `${bg} text-white flex items-center space-x-2 px-4 py-3 rounded-xl shadow-lg text-xs font-bold transform translate-y-2 opacity-0 transition duration-300 pointer-events-auto`;
+            t.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+            c.appendChild(t);
+            lucide.createIcons();
+            setTimeout(() => t.classList.remove('translate-y-2', 'opacity-0'), 30);
+            setTimeout(() => {
+                t.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => t.remove(), 300);
+            }, 2400);
+        }
+    </script>
+</body>
+</html>
